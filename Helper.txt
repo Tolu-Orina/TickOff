@@ -1,5 +1,0 @@
-git remote set-url origin https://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@github.com/Tolu-Orina/task-tracker.git
-
-git clone https://Tolu-Orina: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@github.com/Tolu-Orina/task-tracker.git
-
-git remote add origin https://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@github.com/Tolu-Orina/TickOff.git
