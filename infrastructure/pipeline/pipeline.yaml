@@ -1,0 +1,401 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'TickOff CodePipeline Infrastructure - Dev and Prod Environments'
+
+Parameters:
+  GitHubOwner:
+    Type: String
+    Description: GitHub repository owner
+    Default: 'Tolu-Orina'
+  
+  GitHubRepo:
+    Type: String
+    Description: GitHub repository name
+    Default: 'tickoff'
+  
+  CodeConnectionArn:
+    Type: String
+    Description: ARN of the AWS CodeConnection for GitHub
+    Default: ''
+
+Resources:
+  # S3 Bucket for Pipeline Artifacts
+  PipelineArtifactBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'tickoff-pipeline-artifacts-${AWS::AccountId}'
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  # CodeBuild Service Role
+  CodeBuildServiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: codebuild.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy:CloudWatchLogsFullAccess
+        - arn:aws:iam::aws:policy:AmazonS3FullAccess
+      Policies:
+        - PolicyName: TerraformExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - appsync:*
+                  - dynamodb:*
+                  - cognito-idp:*
+                  - amplify:*
+                  - iam:*
+                  - cloudwatch:*
+                  - logs:*
+                  - s3:*
+                  - ec2:*
+                  - lambda:*
+                  - apigateway:*
+                Resource: '*'
+
+  # CodePipeline Service Role
+  CodePipelineServiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: codepipeline.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy:AmazonS3FullAccess
+      Policies:
+        - PolicyName: CodePipelineExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - codebuild:StartBuild
+                  - codebuild:BatchGetBuilds
+                  - codecommit:*
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:PutObject
+                Resource: '*'
+
+  # CloudWatch Log Group for Dev CodeBuild
+  CodeBuildLogGroupDev:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: '/aws/codebuild/tickoff-build-dev'
+      RetentionInDays: 30
+
+  # CloudWatch Log Group for Prod CodeBuild
+  CodeBuildLogGroupProd:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: '/aws/codebuild/tickoff-build-prod'
+      RetentionInDays: 30
+
+  # Dev CodeBuild Project - Plan
+  CodeBuildProjectDevPlan:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: 'tickoff-build-dev-plan'
+      ServiceRole: !GetAtt CodeBuildServiceRole.Arn
+      Artifacts:
+        Type: CODEPIPELINE
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/amazonlinux2-x86_64-standard:4.0
+        EnvironmentVariables:
+          - Name: ENVIRONMENT
+            Value: 'dev'
+          - Name: GITHUB_OWNER
+            Value: !Ref GitHubOwner
+          - Name: GITHUB_REPO
+            Value: !Ref GitHubRepo
+          - Name: GITHUB_BRANCH
+            Value: 'develop'
+          - Name: TF_ACTION
+            Value: 'plan'
+      Source:
+        Type: CODEPIPELINE
+      
+      LogsConfig:
+        CloudWatchLogs:
+          GroupName: !Ref CodeBuildLogGroupDev
+          StreamName: build-log
+
+  # Dev CodeBuild Project - Apply
+  CodeBuildProjectDevApply:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: 'tickoff-build-dev-apply'
+      ServiceRole: !GetAtt CodeBuildServiceRole.Arn
+      Artifacts:
+        Type: CODEPIPELINE
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/amazonlinux2-x86_64-standard:4.0
+        EnvironmentVariables:
+          - Name: ENVIRONMENT
+            Value: 'dev'
+          - Name: GITHUB_OWNER
+            Value: !Ref GitHubOwner
+          - Name: GITHUB_REPO
+            Value: !Ref GitHubRepo
+          - Name: GITHUB_BRANCH
+            Value: 'develop'
+          - Name: TF_ACTION
+            Value: 'apply'
+      Source:
+        Type: CODEPIPELINE
+      
+      LogsConfig:
+        CloudWatchLogs:
+          GroupName: !Ref CodeBuildLogGroupDev
+          StreamName: build-log
+
+  # Prod CodeBuild Project - Plan
+  CodeBuildProjectProdPlan:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: 'tickoff-build-prod-plan'
+      ServiceRole: !GetAtt CodeBuildServiceRole.Arn
+      Artifacts:
+        Type: CODEPIPELINE
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/amazonlinux2-x86_64-standard:4.0
+        EnvironmentVariables:
+          - Name: ENVIRONMENT
+            Value: 'prod'
+          - Name: GITHUB_OWNER
+            Value: !Ref GitHubOwner
+          - Name: GITHUB_REPO
+            Value: !Ref GitHubRepo
+          - Name: GITHUB_BRANCH
+            Value: 'main'
+          - Name: TF_ACTION
+            Value: 'plan'
+      Source:
+        Type: CODEPIPELINE
+      
+      LogsConfig:
+        CloudWatchLogs:
+          GroupName: !Ref CodeBuildLogGroupProd
+          StreamName: build-log
+
+  # Prod CodeBuild Project - Apply
+  CodeBuildProjectProdApply:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: 'tickoff-build-prod-apply'
+      ServiceRole: !GetAtt CodeBuildServiceRole.Arn
+      Artifacts:
+        Type: CODEPIPELINE
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/amazonlinux2-x86_64-standard:4.0
+        EnvironmentVariables:
+          - Name: ENVIRONMENT
+            Value: 'prod'
+          - Name: GITHUB_OWNER
+            Value: !Ref GitHubOwner
+          - Name: GITHUB_REPO
+            Value: !Ref GitHubRepo
+          - Name: GITHUB_BRANCH
+            Value: 'main'
+          - Name: TF_ACTION
+            Value: 'apply'
+      Source:
+        Type: CODEPIPELINE
+      
+      LogsConfig:
+        CloudWatchLogs:
+          GroupName: !Ref CodeBuildLogGroupProd
+          StreamName: build-log
+
+  # Dev CodePipeline
+  CodePipelineDev:
+    Type: AWS::CodePipeline::Pipeline
+    Properties:
+      Name: 'tickoff-pipeline-dev'
+      RoleArn: !GetAtt CodePipelineServiceRole.Arn
+      ArtifactStore:
+        Type: S3
+        Location: !Ref PipelineArtifactBucket
+      
+      Stages:
+        # Source Stage
+        - Name: Source
+          Actions:
+            - Name: Source
+              ActionTypeId:
+                Category: Source
+                Owner: AWS
+                Version: '1'
+                Provider: CodeStarSourceConnection
+              Configuration:
+                ConnectionArn: !Ref CodeConnectionArn
+                FullRepositoryId: !Sub '${GitHubOwner}/${GitHubRepo}'
+                BranchName: 'develop'
+              OutputArtifacts:
+                - Name: SourceCode
+              RunOrder: 1
+        
+        # Build and Deploy Stage
+        - Name: BuildAndDeploy
+          Actions:
+            - Name: TerraformPlan
+              ActionTypeId:
+                Category: Build
+                Owner: AWS
+                Version: '1'
+                Provider: CodeBuild
+              Configuration:
+                ProjectName: !Ref CodeBuildProjectDevPlan
+              InputArtifacts:
+                - Name: SourceCode
+              RunOrder: 1
+            
+            - Name: TerraformApply
+              ActionTypeId:
+                Category: Build
+                Owner: AWS
+                Version: '1'
+                Provider: CodeBuild
+              Configuration:
+                ProjectName: !Ref CodeBuildProjectDevApply
+              InputArtifacts:
+                - Name: SourceCode
+              RunOrder: 2
+
+  # Prod CodePipeline
+  CodePipelineProd:
+    Type: AWS::CodePipeline::Pipeline
+    Properties:
+      Name: 'tickoff-pipeline-prod'
+      RoleArn: !GetAtt CodePipelineServiceRole.Arn
+      ArtifactStore:
+        Type: S3
+        Location: !Ref PipelineArtifactBucket
+      
+      Stages:
+        # Source Stage
+        - Name: Source
+          Actions:
+            - Name: Source
+              ActionTypeId:
+                Category: Source
+                Owner: AWS
+                Version: '1'
+                Provider: CodeStarSourceConnection
+              Configuration:
+                ConnectionArn: !Ref CodeConnectionArn
+                FullRepositoryId: !Sub '${GitHubOwner}/${GitHubRepo}'
+                BranchName: 'main'
+              OutputArtifacts:
+                - Name: SourceCode
+              RunOrder: 1
+        
+        # Build and Deploy Stage
+        - Name: BuildAndDeploy
+          Actions:
+            - Name: TerraformPlan
+              ActionTypeId:
+                Category: Build
+                Owner: AWS
+                Version: '1'
+                Provider: CodeBuild
+              Configuration:
+                ProjectName: !Ref CodeBuildProjectProdPlan
+              InputArtifacts:
+                - Name: SourceCode
+              RunOrder: 1
+            
+            - Name: TerraformApply
+              ActionTypeId:
+                Category: Build
+                Owner: AWS
+                Version: '1'
+                Provider: CodeBuild
+              Configuration:
+                ProjectName: !Ref CodeBuildProjectProdApply
+              InputArtifacts:
+                - Name: SourceCode
+              RunOrder: 2
+
+Outputs:
+  DevPipelineName:
+    Description: Name of the dev CodePipeline
+    Value: !Ref CodePipelineDev
+    Export:
+      Name: !Sub '${AWS::StackName}-DevPipelineName'
+  
+  ProdPipelineName:
+    Description: Name of the prod CodePipeline
+    Value: !Ref CodePipelineProd
+    Export:
+      Name: !Sub '${AWS::StackName}-ProdPipelineName'
+  
+  DevCodeBuildProjectPlanName:
+    Description: Name of the dev CodeBuild plan project
+    Value: !Ref CodeBuildProjectDevPlan
+    Export:
+      Name: !Sub '${AWS::StackName}-DevCodeBuildProjectPlanName'
+  
+  DevCodeBuildProjectApplyName:
+    Description: Name of the dev CodeBuild apply project
+    Value: !Ref CodeBuildProjectDevApply
+    Export:
+      Name: !Sub '${AWS::StackName}-DevCodeBuildProjectApplyName'
+  
+  ProdCodeBuildProjectPlanName:
+    Description: Name of the prod CodeBuild plan project
+    Value: !Ref CodeBuildProjectProdPlan
+    Export:
+      Name: !Sub '${AWS::StackName}-ProdCodeBuildProjectPlanName'
+  
+  ProdCodeBuildProjectApplyName:
+    Description: Name of the prod CodeBuild apply project
+    Value: !Ref CodeBuildProjectProdApply
+    Export:
+      Name: !Sub '${AWS::StackName}-ProdCodeBuildProjectApplyName'
+  
+  ArtifactBucketName:
+    Description: Name of the S3 bucket used for pipeline artifacts
+    Value: !Ref PipelineArtifactBucket
+    Export:
+      Name: !Sub '${AWS::StackName}-ArtifactBucketName'
+  
+  CodeBuildServiceRoleArn:
+    Description: ARN of the CodeBuild service role
+    Value: !GetAtt CodeBuildServiceRole.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-CodeBuildServiceRoleArn'
+  
+  CodePipelineServiceRoleArn:
+    Description: ARN of the CodePipeline service role
+    Value: !GetAtt CodePipelineServiceRole.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-CodePipelineServiceRoleArn'

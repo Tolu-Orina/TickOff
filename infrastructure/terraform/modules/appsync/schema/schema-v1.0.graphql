@@ -1,0 +1,262 @@
+input CreateTaskInput {
+	title: String!
+	description: String
+	dueDate: AWSDateTime
+	category: String
+	status: String
+	priority: String
+}
+
+# Complete input types with all fields
+input CreateTickOffTableInput {
+	pk: String!
+	sk: String!
+	# User fields
+	userId: ID
+	firstName: String
+	createdAt: AWSDateTime
+	# Task fields
+	taskId: ID
+	title: String
+	description: String
+	dueDate: AWSDateTime
+	category: String
+	status: String
+	priority: String
+	updatedAt: AWSDateTime
+}
+
+input CreateUserInput {
+	firstName: String!
+}
+
+input DeleteTickOffTableInput {
+	pk: String!
+	sk: String!
+}
+
+input ModelSizeInput {
+	ne: Int
+	eq: Int
+	le: Int
+	lt: Int
+	ge: Int
+	gt: Int
+	between: [Int]
+}
+
+input TableBooleanFilterInput {
+	ne: Boolean
+	eq: Boolean
+	attributeExists: Boolean
+}
+
+input TableFloatFilterInput {
+	ne: Float
+	eq: Float
+	le: Float
+	lt: Float
+	ge: Float
+	gt: Float
+	between: [Float]
+	attributeExists: Boolean
+}
+
+input TableIDFilterInput {
+	ne: ID
+	eq: ID
+	le: ID
+	lt: ID
+	ge: ID
+	gt: ID
+	contains: ID
+	notContains: ID
+	between: [ID]
+	beginsWith: ID
+	attributeExists: Boolean
+	size: ModelSizeInput
+}
+
+input TableIntFilterInput {
+	ne: Int
+	eq: Int
+	le: Int
+	lt: Int
+	ge: Int
+	gt: Int
+	between: [Int]
+	attributeExists: Boolean
+}
+
+input TableStringFilterInput {
+	ne: String
+	eq: String
+	le: String
+	lt: String
+	ge: String
+	gt: String
+	contains: String
+	notContains: String
+	between: [String]
+	beginsWith: String
+	attributeExists: Boolean
+	size: ModelSizeInput
+}
+
+input TableTickOffTableFilterInput {
+	pk: TableStringFilterInput
+	sk: TableStringFilterInput
+}
+
+type Task {
+	taskId: ID!
+	userId: ID!
+	title: String!
+	description: String
+	dueDate: AWSDateTime
+	category: String
+	status: String!
+	priority: String
+	createdAt: AWSDateTime!
+	updatedAt: AWSDateTime!
+}
+
+type TaskConnection {
+	items: [Task!]!
+	nextToken: String
+}
+
+type TaskStats {
+	total: Int!
+	completed: Int!
+	inProgress: Int!
+	todo: Int!
+	overdue: Int!
+	dueToday: Int!
+	highPriority: Int!
+	mediumPriority: Int!
+	lowPriority: Int!
+}
+
+# Complete TickOffTable type with all fields
+type TickOffTable {
+	pk: String!
+	sk: String!
+	# User fields (when PK=SK=USER#<userId>)
+	userId: ID
+	firstName: String
+	createdAt: AWSDateTime
+	# Task fields (when SK=TASK#<taskId>)
+	taskId: ID
+	title: String
+	description: String
+	dueDate: AWSDateTime
+	category: String
+	status: String
+	priority: String
+	updatedAt: AWSDateTime
+}
+
+type TickOffTableConnection {
+	items: [TickOffTable]
+	nextToken: String
+}
+
+input UpdateTaskInput {
+	title: String
+	description: String
+	dueDate: AWSDateTime
+	category: String
+	status: String
+	priority: String
+}
+
+input UpdateTickOffTableInput {
+	pk: String!
+	sk: String!
+	# User fields
+	firstName: String
+	# Task fields
+	title: String
+	description: String
+	dueDate: AWSDateTime
+	category: String
+	status: String
+	priority: String
+	updatedAt: AWSDateTime
+}
+
+# Custom Types for TickOff
+type User {
+	userId: ID!
+	firstName: String!
+	createdAt: AWSDateTime!
+}
+
+# Complete operations
+type Mutation {
+	# Base DynamoDB operations
+	createTickOffTable(input: CreateTickOffTableInput!): TickOffTable
+	updateTickOffTable(input: UpdateTickOffTableInput!): TickOffTable
+	deleteTickOffTable(input: DeleteTickOffTableInput!): TickOffTable
+	# User management
+	createUser(input: CreateUserInput!): User
+	# Task management
+	createTask(userId: ID!, input: CreateTaskInput!): Task
+	updateTask(userId: ID!, taskId: ID!, input: UpdateTaskInput!): Task
+	deleteTask(userId: ID!, taskId: ID!): Boolean
+	# Task status operations
+	moveTask(userId: ID!, taskId: ID!, newStatus: String!): Task
+	updateTaskStatus(userId: ID!, taskId: ID!, status: String!): Task
+	updateTaskPriority(userId: ID!, taskId: ID!, priority: String!): Task
+	updateTaskCategory(userId: ID!, taskId: ID!, category: String!): Task
+}
+
+type Query {
+	# Base DynamoDB operations
+	getTickOffTable(pk: String!, sk: String!): TickOffTable
+	listTickOffTables(filter: TableTickOffTableFilterInput, limit: Int, nextToken: String): TickOffTableConnection
+	# User queries
+	getUser(userId: ID!): User
+	# Task queries
+	getTask(userId: ID!, taskId: ID!): Task
+	listTasks(
+		userId: ID!,
+		status: String,
+		category: String,
+		limit: Int,
+		nextToken: String
+	): TaskConnection
+	# Task filtering and search
+	getTasksByStatus(
+		userId: ID!,
+		status: String!,
+		limit: Int,
+		nextToken: String
+	): TaskConnection
+	getTasksByCategory(
+		userId: ID!,
+		category: String!,
+		limit: Int,
+		nextToken: String
+	): TaskConnection
+	getTasksByPriority(
+		userId: ID!,
+		priority: String!,
+		limit: Int,
+		nextToken: String
+	): TaskConnection
+	getOverdueTasks(userId: ID!, limit: Int, nextToken: String): TaskConnection
+	getTasksDueToday(userId: ID!, limit: Int, nextToken: String): TaskConnection
+	# Task statistics
+	getTaskStats(userId: ID!): TaskStats
+}
+
+type Subscription {
+	onCreateTickOffTable(pk: String, sk: String): TickOffTable
+		@aws_subscribe(mutations: ["createTickOffTable"])
+	onUpdateTickOffTable(pk: String, sk: String): TickOffTable
+		@aws_subscribe(mutations: ["updateTickOffTable"])
+	onDeleteTickOffTable(pk: String, sk: String): TickOffTable
+		@aws_subscribe(mutations: ["deleteTickOffTable"])
+}

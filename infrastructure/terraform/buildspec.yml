@@ -1,0 +1,40 @@
+version: 0.2
+
+phases:
+  install:
+    commands:
+      - echo "Installing Terraform..."
+      - wget https://releases.hashicorp.com/terraform/1.5.0/terraform_1.5.0_linux_amd64.zip
+      - unzip terraform_1.5.0_linux_amd64.zip
+      - mv terraform /usr/local/bin/
+      - terraform --version
+
+  pre_build:
+    commands:
+      - echo "Pre-build phase started"
+      - echo "Environment: $ENVIRONMENT"
+      - echo "Initializing Terraform for backend infrastructure..."
+      - terraform init
+      - echo "Terraform init completed"
+
+  build:
+    commands:
+      - echo "Build phase started"
+      - echo "Running Terraform $TF_ACTION for $ENVIRONMENT environment..."
+      - |
+        if [ "$TF_ACTION" = "plan" ]; then
+          terraform plan -var-file="config/${ENVIRONMENT}.tfvars" -out=tfplan
+          echo "Terraform plan completed"
+        elif [ "$TF_ACTION" = "apply" ]; then
+          terraform apply -auto-approve -var-file="config/${ENVIRONMENT}.tfvars"
+          echo "Terraform apply completed"
+        else
+          echo "Unknown TF_ACTION: $TF_ACTION"
+          exit 1
+        fi
+      - echo "Backend infrastructure deployment completed successfully"
+
+artifacts:
+  files:
+    - '**/*'
+  name: tickoff-artifacts-${ENVIRONMENT}

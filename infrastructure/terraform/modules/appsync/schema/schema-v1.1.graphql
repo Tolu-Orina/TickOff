@@ -1,0 +1,108 @@
+scalar AWSDateTime
+
+# Enums for Task Management
+enum TaskCategory {
+  WORK
+  PERSONAL
+  HEALTH
+  LEARNING
+  FINANCE
+  OTHER
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+# Core Types
+type Task {
+  taskId: ID!
+  userId: ID!
+  title: String!
+  description: String
+  dueDate: AWSDateTime
+  category: TaskCategory
+  status: TaskStatus!
+  priority: TaskPriority
+  tags: [String]
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+
+type TaskConnection {
+  items: [Task!]!
+  nextToken: String
+}
+
+# Input Types
+input TaskInput {
+  title: String!
+  description: String
+  dueDate: AWSDateTime
+  category: TaskCategory
+  status: TaskStatus
+  priority: TaskPriority
+  tags: [String]
+}
+
+input TaskUpdateInput {
+  title: String
+  description: String
+  dueDate: AWSDateTime
+  category: TaskCategory
+  status: TaskStatus
+  priority: TaskPriority
+  tags: [String]
+}
+
+# Advanced Filtering Input
+input TaskFilterInput {
+  startDate: AWSDateTime
+  endDate: AWSDateTime
+  tags: [String]
+  status: TaskStatus
+  category: TaskCategory
+  priority: TaskPriority
+  searchTerm: String
+}
+
+# Queries
+type Query {
+  # Task queries
+  getTask(userId: ID!, taskId: ID!): Task
+  listTasks(
+    userId: ID!
+    filter: TaskFilterInput
+    limit: Int
+    nextToken: String
+  ): TaskConnection
+}
+
+# Mutations
+type Mutation {
+  # Task management
+  createTask(userId: ID!, input: TaskInput!): Task
+  updateTask(userId: ID!, taskId: ID!, input: TaskUpdateInput!): Task
+  deleteTask(userId: ID!, taskId: ID!): Boolean
+}
+
+# Subscriptions
+type Subscription {
+  # Task subscriptions
+  onTaskChanged(userId: ID!): Task
+    @aws_subscribe(mutations: ["createTask", "updateTask", "deleteTask"])
+}
+
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
